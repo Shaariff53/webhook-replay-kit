@@ -10,21 +10,21 @@ BODY = b'{"id": 123, "event": "order.created"}'
 SECRET = "test-secret-not-real"
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe", "linear"])
 def test_sign_verify_roundtrip(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
     assert p.verify(SECRET, BODY, sig)
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe", "linear"])
 def test_tampered_body_fails(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
     assert not p.verify(SECRET, BODY + b" ", sig)
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe", "linear"])
 def test_wrong_secret_fails(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
@@ -65,3 +65,13 @@ def test_raw_body_whitespace_matters():
 def test_unknown_provider():
     with pytest.raises(ValueError):
         get_provider("nope")
+
+
+def test_linear_golden_vector():
+    # Synthetic secret and payload only. Linear signs the raw body with
+    # HMAC-SHA256 and sends the bare hex digest in Linear-Signature.
+    p = get_provider("linear")
+    assert p.signature_header == "Linear-Signature"
+    sig = p.sign("linear-test-secret", b'{"action":"create","type":"Issue"}')
+    assert sig == "2e1ddff9e83a54a47db14b990fe638289253176add3d099d6e7f8ebb4ba4ad3e"
+    assert p.verify("linear-test-secret", b'{"action":"create","type":"Issue"}', sig)
