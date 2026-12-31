@@ -10,21 +10,21 @@ BODY = b'{"id": 123, "event": "order.created"}'
 SECRET = "test-secret-not-real"
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "linear", "stripe"])
 def test_sign_verify_roundtrip(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
     assert p.verify(SECRET, BODY, sig)
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "linear", "stripe"])
 def test_tampered_body_fails(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
     assert not p.verify(SECRET, BODY + b" ", sig)
 
 
-@pytest.mark.parametrize("name", ["generic", "github", "shopify", "stripe"])
+@pytest.mark.parametrize("name", ["generic", "github", "shopify", "linear", "stripe"])
 def test_wrong_secret_fails(name):
     p = get_provider(name)
     sig = p.sign(SECRET, BODY, timestamp=1700000000)
@@ -46,6 +46,16 @@ def test_shopify_is_base64_hmac():
     expected = base64.b64encode(
         hmac.new(SECRET.encode(), BODY, hashlib.sha256).digest()).decode()
     assert p.sign(SECRET, BODY) == expected
+
+
+def test_linear_golden_vector():
+    p = get_provider("linear")
+    assert p.signature_header == "Linear-Signature"
+    expected = hmac.new(b"synthetic-linear-secret", b'{"action":"create","type":"Issue"}', hashlib.sha256).hexdigest()
+    sig = p.sign("synthetic-linear-secret", b'{"action":"create","type":"Issue"}')
+    assert sig == expected
+    assert p.verify("synthetic-linear-secret", b'{"action":"create","type":"Issue"}', sig)
+    assert not p.verify("synthetic-linear-secret", b'{"action": "create", "type": "Issue"}', sig)
 
 
 def test_stripe_format_and_bad_signature():

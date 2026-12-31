@@ -45,6 +45,14 @@ class ShopifyProvider(Provider):
         return _hmac_b64(secret, body)
 
 
+class LinearProvider(Provider):
+    name = "linear"
+    signature_header = "Linear-Signature"
+
+    def sign(self, secret: str, body: bytes, timestamp: int | None = None) -> str:
+        return _hmac_hex(secret, body)
+
+
 class StripeProvider(Provider):
     name = "stripe"
     signature_header = "Stripe-Signature"
@@ -69,7 +77,7 @@ class StripeProvider(Provider):
 
 
 PROVIDERS: dict[str, Provider] = {
-    p.name: p for p in (Provider(), GitHubProvider(), ShopifyProvider(), StripeProvider())
+    p.name: p for p in (Provider(), GitHubProvider(), ShopifyProvider(), LinearProvider(), StripeProvider())
 }
 
 
