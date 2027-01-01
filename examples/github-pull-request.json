@@ -1,0 +1,15 @@
+{
+  "webhook_replay_kit": 1,
+  "provider": "github",
+  "event": "pull_request",
+  "method": "POST",
+  "path": "/webhooks/github",
+  "headers": {
+    "X-Hub-Signature-256": "sha256=08fa89acd674d43e65f8c85baa7a71343fe29812f32c325513c2f346c2fa423b"
+  },
+  "body_base64": "eyJhY3Rpb24iOiJvcGVuZWQiLCJudW1iZXIiOjQyLCJyZXBvc2l0b3J5Ijp7ImZ1bGxfbmFtZSI6Im9jdG8vZGVtbyJ9fQ==",
+  "content_type": "application/json",
+  "captured_at": "2026-12-27T15:45:11+00:00",
+  "expected_status": 200,
+  "redactions": []
+}

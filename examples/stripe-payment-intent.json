@@ -1,0 +1,15 @@
+{
+  "webhook_replay_kit": 1,
+  "provider": "stripe",
+  "event": "payment_intent.succeeded",
+  "method": "POST",
+  "path": "/webhooks/stripe",
+  "headers": {
+    "Stripe-Signature": "t=1700000000,v1=62d07827c0c9ff70937d4070ab7c8f6c89cb2a3dabc8f0025d336dce18f6c4f8"
+  },
+  "body_base64": "eyJpZCI6ImV2dF9kZW1vX3BheW1lbnRfMDAxIiwidHlwZSI6InBheW1lbnRfaW50ZW50LnN1Y2NlZWRlZCIsImRhdGEiOnsib2JqZWN0Ijp7ImFtb3VudCI6MTAwMCwiY3VycmVuY3kiOiJ1c2QifX19",
+  "content_type": "application/json",
+  "captured_at": "2026-12-27T15:45:11+00:00",
+  "expected_status": 200,
+  "redactions": []
+}

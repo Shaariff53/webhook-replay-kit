@@ -1,0 +1,15 @@
+{
+  "webhook_replay_kit": 1,
+  "provider": "generic",
+  "event": "ping",
+  "method": "POST",
+  "path": "/webhooks/generic",
+  "headers": {
+    "X-Webhook-Replay-Signature": "sha256=861fc5329f10290940b2074aa5c3d02d300a0bc18726cf80fc28aef04ee41df1"
+  },
+  "body_base64": "eyJldmVudCI6InBpbmciLCJpZCI6ImV2dF9kZW1vXzAwMSIsInN5bnRoZXRpYyI6dHJ1ZX0=",
+  "content_type": "application/json",
+  "captured_at": "2026-12-27T15:45:11+00:00",
+  "expected_status": 200,
+  "redactions": []
+}
