@@ -143,9 +143,16 @@ def replay(
     if secret:
         provider = get_provider(fixture.provider)
         # Drop any stale signature, then re-sign the exact raw bytes.
-        headers = {k: v for k, v in headers.items()
-                   if k.lower() != provider.signature_header.lower()}
-        headers[provider.signature_header] = provider.sign(secret, fixture.body)
+        drop = {provider.signature_header.lower()}
+        header = getattr(provider, "timestamp_header", None)
+        timestamp: int | None = None
+        if header:
+            drop.add(header.lower())
+            timestamp = int(time.time())
+        headers = {k: v for k, v in headers.items() if k.lower() not in drop}
+        if header:
+            headers[header] = str(timestamp)
+        headers[provider.signature_header] = provider.sign(secret, fixture.body, timestamp=timestamp)
     results: list[ReplayResult] = []
     for attempt in range(1, repeat + 1):
         request = urllib.request.Request(
