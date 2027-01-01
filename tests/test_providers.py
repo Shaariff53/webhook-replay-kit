@@ -66,6 +66,25 @@ def test_stripe_format_and_bad_signature():
     assert not p.verify(SECRET, BODY, "t=abc,v1=deadbeef")
 
 
+def test_slack_golden_vector_and_timestamp_handling():
+    p = get_provider("slack")
+    assert p.signature_header == "X-Slack-Signature"
+    assert p.timestamp_header == "X-Slack-Request-Timestamp"
+    ts = 1531420618
+    body = b"token=xyzz0WbapA4vBCDEFasx0q6G&team_id=T1DC2JH3J&command=%2Fweather"
+    secret = "8f742231b10e8888abcd99yyyzzz85a5"
+    expected = "v0=" + hmac.new(
+        secret.encode(), f"v0:{ts}:".encode() + body, hashlib.sha256
+    ).hexdigest()
+    sig = p.sign(secret, body, timestamp=ts)
+    assert sig == expected
+    assert p.verify(secret, body, sig, timestamp=ts)
+    assert not p.verify(secret, body, sig, timestamp=ts + 1)
+    assert not p.verify(secret, body, sig)  # missing timestamp refused
+    assert not p.verify(secret, body + b" ", sig, timestamp=ts)
+    assert not p.verify("other-secret", body, sig, timestamp=ts)
+
+
 def test_raw_body_whitespace_matters():
     p = get_provider("github")
     sig = p.sign(SECRET, b'{"a": 1}')

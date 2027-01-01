@@ -63,8 +63,9 @@ webhook-replay export-pytest fixtures/order-created.safe.json \
 | `shopify` | `X-Shopify-Hmac-Sha256` | base64 HMAC-SHA256 of raw body |
 | `linear` | `Linear-Signature` | HMAC-SHA256 hex of raw body (pass raw bytes before JSON parsing) |
 | `stripe` | `Stripe-Signature` | `t=<ts>,v1=` HMAC-SHA256 hex of `<ts>.<body>` |
+| `slack` | `X-Slack-Signature` | `v0=` HMAC-SHA256 hex of `v0:<ts>:<body>` (`<ts>` from `X-Slack-Request-Timestamp`) |
 
-Slack, Twilio, Linear and more are planned as small provider modules — see [good first issues](https://github.com/Shaariff53/webhook-replay-kit/labels/good%20first%20issue).
+Twilio and more are planned as small provider modules — see [good first issues](https://github.com/Shaariff53/webhook-replay-kit/labels/good%20first%20issue).
 
 ## Safety defaults
 

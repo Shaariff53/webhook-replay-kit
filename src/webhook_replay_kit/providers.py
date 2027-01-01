@@ -76,8 +76,48 @@ class StripeProvider(Provider):
         return any(hmac.compare_digest(expected, v) for v in parts.get("v1", []))
 
 
+class SlackProvider(Provider):
+    """Slack v0 signing scheme.
+
+    Slack signs ``v0:<timestamp>:<raw_body>`` using HMAC-SHA256 hex prefixed
+    with ``v0=``. Because Slack sends the Unix timestamp in the separate
+    ``X-Slack-Request-Timestamp`` header (not inside ``X-Slack-Signature``),
+    callers must pass that same ``timestamp`` to both :meth:`sign` and
+    :meth:`verify`.
+    """
+
+    name = "slack"
+    signature_header = "X-Slack-Signature"
+    timestamp_header = "X-Slack-Request-Timestamp"
+
+    def sign(self, secret: str, body: bytes, timestamp: int | None = None) -> str:
+        ts = int(time.time()) if timestamp is None else int(timestamp)
+        signed = f"v0:{ts}:".encode() + body
+        return "v0=" + _hmac_hex(secret, signed)
+
+    def verify(
+        self,
+        secret: str,
+        body: bytes,
+        signature: str,
+        timestamp: int | None = None,
+    ) -> bool:
+        if timestamp is None:
+            return False
+        expected = self.sign(secret, body, timestamp=timestamp)
+        return hmac.compare_digest(expected, signature.strip())
+
+
 PROVIDERS: dict[str, Provider] = {
-    p.name: p for p in (Provider(), GitHubProvider(), ShopifyProvider(), LinearProvider(), StripeProvider())
+    p.name: p
+    for p in (
+        Provider(),
+        GitHubProvider(),
+        ShopifyProvider(),
+        LinearProvider(),
+        StripeProvider(),
+        SlackProvider(),
+    )
 }
 
 
