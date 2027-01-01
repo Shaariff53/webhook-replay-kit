@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from .capture import capture_one
@@ -34,13 +35,30 @@ def _load(path: str) -> Fixture:
         raise ValueError(f"invalid fixture {path}: {exc}") from None
 
 
+def _timestamp_for(provider, fixture: Fixture, *, generate_if_missing: bool = False) -> int:
+    """Read a provider's timestamp header from a fixture, or fail clearly."""
+    header = getattr(provider, "timestamp_header", None)
+    if not header or (generate_if_missing and fixture.header(header) is None):
+        return int(time.time())
+    raw = fixture.header(header)
+    if raw is None:
+        raise ValueError(f"missing {header} header in fixture")
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(f"{header} must be an integer, got {raw!r}") from None
+
+
 def cmd_create(args) -> int:
     body = Path(args.body_file).read_bytes() if args.body_file else args.body.encode()
     fixture = Fixture(provider=args.provider, event=args.event, path=args.path, body=body)
     secret = _secret(args.secret_env)
     if secret:
         provider = get_provider(args.provider)
-        fixture.set_header(provider.signature_header, provider.sign(secret, body))
+        timestamp = _timestamp_for(provider, fixture, generate_if_missing=True)
+        if getattr(provider, "timestamp_header", None):
+            fixture.set_header(provider.timestamp_header, str(timestamp))
+        fixture.set_header(provider.signature_header, provider.sign(secret, body, timestamp=timestamp))
     fixture.save(args.out)
     print(f"wrote {args.out} ({len(body)} body bytes, provider={args.provider})")
     return 0
@@ -77,7 +95,16 @@ def cmd_verify(args) -> int:
     secret = _secret(args.secret_env)
     if not secret:
         raise ValueError("--secret-env is required for verify")
-    ok = provider.verify(secret, fixture.body, signature)
+    header = getattr(provider, "timestamp_header", None)
+    if header:
+        try:
+            timestamp = _timestamp_for(provider, fixture)
+        except ValueError as exc:
+            print(f"FAIL: {exc}", file=sys.stderr)
+            return 1
+        ok = provider.verify(secret, fixture.body, signature, timestamp=timestamp)
+    else:
+        ok = provider.verify(secret, fixture.body, signature)
     print("OK: signature valid for raw body" if ok else "FAIL: signature does not match raw body")
     return 0 if ok else 1
 
@@ -88,7 +115,11 @@ def cmd_sign(args) -> int:
     secret = _secret(args.secret_env)
     if not secret:
         raise ValueError("--secret-env is required for sign")
-    fixture.set_header(provider.signature_header, provider.sign(secret, fixture.body))
+    timestamp = int(time.time())
+    header = getattr(provider, "timestamp_header", None)
+    if header:
+        fixture.set_header(header, str(timestamp))
+    fixture.set_header(provider.signature_header, provider.sign(secret, fixture.body, timestamp=timestamp))
     fixture.save(args.out or args.fixture)
     print(f"signed with {provider.signature_header} -> {args.out or args.fixture}")
     return 0

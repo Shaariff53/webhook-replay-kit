@@ -236,3 +236,66 @@ def test_cli_errors(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("not json")
     assert main(["inspect", str(bad)]) == 2
+
+
+def test_cli_slack_timestamp_round_trip(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HOOK_SECRET", SECRET)
+    fixture_path = tmp_path / "slack.json"
+    body = '{"id": 11}'
+    assert main(["create", "--provider", "slack", "--body", body,
+                 "--secret-env", "HOOK_SECRET", "--out", str(fixture_path)]) == 0
+    fixture = Fixture.load(fixture_path)
+    ts = fixture.header("X-Slack-Request-Timestamp")
+    assert ts and ts.isdigit()
+    provider = get_provider("slack")
+    assert fixture.header("X-Slack-Signature") == provider.sign(
+        SECRET, body.encode(), timestamp=int(ts)
+    )
+    assert main(["verify", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 0
+    capsys.readouterr()
+
+    # Changing or removing the timestamp must fail verification.
+    fixture.set_header("X-Slack-Request-Timestamp", str(int(ts) + 1))
+    fixture.save(fixture_path)
+    assert main(["verify", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 1
+    del fixture.headers["X-Slack-Request-Timestamp"]
+    fixture.save(fixture_path)
+    assert main(["verify", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 1
+    assert "X-Slack-Request-Timestamp" in capsys.readouterr().err
+    fixture.set_header("X-Slack-Request-Timestamp", "not-an-int")
+    fixture.save(fixture_path)
+    assert main(["verify", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 1
+    assert "must be an integer" in capsys.readouterr().err
+
+    # Re-signing refreshes both headers together.
+    assert main(["sign", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 0
+    fixture = Fixture.load(fixture_path)
+    assert fixture.header("X-Slack-Request-Timestamp").isdigit()
+    assert fixture.header("X-Slack-Signature") == provider.sign(
+        SECRET, body.encode(), timestamp=int(fixture.header("X-Slack-Request-Timestamp"))
+    )
+    assert main(["verify", str(fixture_path), "--secret-env", "HOOK_SECRET"]) == 0
+    assert SECRET not in capsys.readouterr().out
+
+
+def test_cli_slack_replay_refreshes_signature_and_timestamp(tmp_path, server, monkeypatch):
+    monkeypatch.setenv("HOOK_SECRET", SECRET)
+    fixture_path = tmp_path / "slack.json"
+    body = '{"id": 12}'
+    assert main(["create", "--provider", "slack", "--body", body,
+                 "--secret-env", "HOOK_SECRET", "--out", str(fixture_path)]) == 0
+    fixture = Fixture.load(fixture_path)
+    # Deliberately stale timestamp: replay must refresh both headers.
+    fixture.set_header("X-Slack-Request-Timestamp", "1")
+    fixture.set_header("X-Slack-Signature", "v0=stale")
+    fixture.save(fixture_path)
+
+    Handler.received.clear()
+    assert main(["replay", str(fixture_path), "--to", server,
+                 "--secret-env", "HOOK_SECRET", "--expect-status", "200"]) == 0
+    headers, sent_body = Handler.received[-1]
+    sent_ts = headers["X-Slack-Request-Timestamp"]
+    assert sent_ts != "1" and sent_ts.isdigit()
+    assert headers["X-Slack-Signature"] == get_provider("slack").sign(
+        SECRET, sent_body, timestamp=int(sent_ts)
+    )
